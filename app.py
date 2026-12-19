@@ -381,7 +381,7 @@ with tabs[2]:
         disabled=not selected_labels,
     ):
 
-        try:
+try:
     start_time = time.perf_counter()
 
     quote = create_quotation(
