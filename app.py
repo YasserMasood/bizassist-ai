@@ -43,10 +43,9 @@ st.info(
 
 @st.cache_resource(show_spinner="Loading business knowledge base...")
 def get_knowledge_index():
-    documents = load_documents()
+    documents = load_documents("knowledge_base")
     index_data = build_index(documents)
     return index_data
-
 
 # --------------------------------------------------
 # HELPER FUNCTIONS
