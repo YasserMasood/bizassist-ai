@@ -164,75 +164,407 @@ with tab1:
                 st.error(f"Unable to answer your question: {e}")
 
 
+
 # ==================================================
-# TAB 2: PRODUCT FINDER
+# TAB 2: IMPROVED PRODUCT FINDER
 # ==================================================
 
 with tab2:
 
     st.header("Product Finder")
-
     st.write(
-        "Find suitable products based on your intended use, "
-        "budget and RAM requirement."
+        "Browse and find electronics using product categories, "
+        "budget and relevant specifications."
     )
 
-    available_uses = get_product_uses()
+    # Product categories
+    categories = ["All Products"] + sorted(
+        set(p["category"] for p in PRODUCTS)
+    )
 
-    if not available_uses:
-        st.warning("No product use categories are available.")
+    category = st.selectbox(
+        "Select product category",
+        categories,
+        key="finder_category",
+    )
 
-    else:
+    # Search by name or specification
+    search_text = st.text_input(
+        "Search product",
+        placeholder="Example: HP printer, USB 128GB, Lenovo laptop",
+        key="finder_search",
+    )
 
-        purpose = st.selectbox(
-            "What will you use the product for?",
-            available_uses,
-        )
+    # Price range
+    max_catalogue_price = max(
+        p["price_pkr"] for p in PRODUCTS
+    )
 
-        budget = st.number_input(
-            "Maximum budget (PKR)",
+    col1, col2 = st.columns(2)
+
+    with col1:
+        min_price = st.number_input(
+            "Minimum price (PKR)",
             min_value=0,
-            value=160000,
-            step=5000,
+            max_value=int(max_catalogue_price),
+            value=0,
+            step=1000,
+            key="finder_min_price",
         )
 
-        ram_preference = st.selectbox(
-            "RAM requirement",
-            [
-                "Any",
-                "8 GB or more",
-                "16 GB or more",
-            ],
+    with col2:
+        max_price = st.number_input(
+            "Maximum price (PKR)",
+            min_value=0,
+            max_value=int(max_catalogue_price),
+            value=int(max_catalogue_price),
+            step=1000,
+            key="finder_max_price",
         )
 
-        if st.button("Find Products", key="find_products_button"):
+    # Category-specific filters
+    st.subheader("Additional filters")
 
-            try:
-                rows, explanation = recommend_products(
-                    purpose,
-                    int(budget),
-                    ram_preference,
+    ram_filter = "Any"
+    storage_filter = "Any"
+    printer_filter = "Any"
+    wireless_filter = "Any"
+    capacity_filter = "Any"
+    monitor_filter = "Any"
+    accessory_filter = "Any"
+    peripheral_filter = "Any"
+
+    if category == "Laptop":
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+            ram_filter = st.selectbox(
+                "Minimum RAM",
+                ["Any", "8 GB or more", "16 GB or more"],
+                key="finder_laptop_ram",
+            )
+
+        with col2:
+            storage_filter = st.selectbox(
+                "Storage",
+                ["Any", "512 GB SSD or more"],
+                key="finder_laptop_storage",
+            )
+
+    elif category == "Printer":
+
+        printer_filter = st.selectbox(
+            "Printer technology",
+            ["Any", "Laser", "Ink tank"],
+            key="finder_printer_type",
+        )
+
+        wireless_filter = st.selectbox(
+            "Wireless capability",
+            ["Any", "Wireless", "Wired only"],
+            key="finder_printer_wireless",
+        )
+
+    elif category == "Storage":
+
+        capacity_filter = st.selectbox(
+            "Minimum storage capacity",
+            ["Any", "64 GB or more", "128 GB or more", "1000 GB or more"],
+            key="finder_storage_capacity",
+        )
+
+    elif category == "Monitor":
+
+        monitor_filter = st.selectbox(
+            "Screen size",
+            ["Any", "24 inches"],
+            key="finder_monitor_size",
+        )
+
+    elif category == "Accessory":
+
+        accessory_filter = st.selectbox(
+            "Accessory type",
+            ["Any"] + sorted(set(
+                p.get("accessory_type", "Other")
+                for p in PRODUCTS
+                if p["category"] == "Accessory"
+            )),
+            key="finder_accessory_type",
+        )
+
+    elif category == "Peripheral":
+
+        peripheral_filter = st.selectbox(
+            "Peripheral type",
+            ["Any"] + sorted(set(
+                p.get("peripheral_type", "Other")
+                for p in PRODUCTS
+                if p["category"] == "Peripheral"
+            )),
+            key="finder_peripheral_type",
+        )
+
+        wireless_filter = st.selectbox(
+            "Connection",
+            ["Any", "Wireless", "Wired only"],
+            key="finder_peripheral_wireless",
+        )
+
+    # Optional use-case filter
+    all_uses = sorted(set(
+        use
+        for p in PRODUCTS
+        for use in p.get("use", [])
+    ))
+
+    use_filter = st.selectbox(
+        "Intended use (optional)",
+        ["Any"] + all_uses,
+        key="finder_use",
+    )
+
+    # Search button
+    if st.button(
+        "Search Products",
+        type="primary",
+        key="improved_product_search",
+    ):
+
+        if min_price > max_price:
+            st.error(
+                "Minimum price cannot be greater than maximum price."
+            )
+
+        else:
+
+            matches = []
+
+            for product in PRODUCTS:
+
+                # Category filter
+                if (
+                    category != "All Products"
+                    and product["category"] != category
+                ):
+                    continue
+
+                # Price filter
+                if not (
+                    min_price <= product["price_pkr"] <= max_price
+                ):
+                    continue
+
+                # Product name and specification search
+                searchable_text = " ".join(
+                    str(value)
+                    for value in product.values()
+                ).lower()
+
+                if (
+                    search_text.strip()
+                    and search_text.strip().lower() not in searchable_text
+                ):
+                    continue
+
+                # Intended use
+                if (
+                    use_filter != "Any"
+                    and use_filter not in product.get("use", [])
+                ):
+                    continue
+
+                # Laptop RAM
+                if category == "Laptop":
+
+                    if (
+                        ram_filter == "8 GB or more"
+                        and product.get("ram_gb", 0) < 8
+                    ):
+                        continue
+
+                    if (
+                        ram_filter == "16 GB or more"
+                        and product.get("ram_gb", 0) < 16
+                    ):
+                        continue
+
+                    if (
+                        storage_filter == "512 GB SSD or more"
+                        and product.get("storage_gb", 0) < 512
+                    ):
+                        continue
+
+                # Printer filters
+                if category == "Printer":
+
+                    if (
+                        printer_filter != "Any"
+                        and product.get("printer_type") != printer_filter
+                    ):
+                        continue
+
+                    if (
+                        wireless_filter == "Wireless"
+                        and not product.get("wireless", False)
+                    ):
+                        continue
+
+                    if (
+                        wireless_filter == "Wired only"
+                        and product.get("wireless", False)
+                    ):
+                        continue
+
+                # USB and storage capacity
+                if category == "Storage":
+
+                    if capacity_filter != "Any":
+
+                        required_capacity = {
+                            "64 GB or more": 64,
+                            "128 GB or more": 128,
+                            "1000 GB or more": 1000,
+                        }[capacity_filter]
+
+                        if product.get("capacity_gb", 0) < required_capacity:
+                            continue
+
+                # Monitor screen size
+                if (
+                    category == "Monitor"
+                    and monitor_filter == "24 inches"
+                    and product.get("screen_size") != 24
+                ):
+                    continue
+
+                # Accessories
+                if (
+                    category == "Accessory"
+                    and accessory_filter != "Any"
+                    and product.get("accessory_type") != accessory_filter
+                ):
+                    continue
+
+                # Peripherals
+                if (
+                    category == "Peripheral"
+                    and peripheral_filter != "Any"
+                    and product.get("peripheral_type") != peripheral_filter
+                ):
+                    continue
+
+                if category == "Peripheral":
+
+                    if (
+                        wireless_filter == "Wireless"
+                        and not product.get("wireless", False)
+                    ):
+                        continue
+
+                    if (
+                        wireless_filter == "Wired only"
+                        and product.get("wireless", False)
+                    ):
+                        continue
+
+                matches.append(product)
+
+            # Display results
+            st.divider()
+            st.subheader("Matching Products")
+
+            if matches:
+
+                st.success(
+                    f"Found {len(matches)} matching product(s)."
                 )
 
-                st.subheader("Search Results")
-                st.write(explanation)
+                result_rows = []
 
-                if rows:
-                    st.dataframe(
-                        rows,
-                        use_container_width=True,
-                        hide_index=True,
-                    )
-                else:
-                    st.info(
-                        "Try increasing your budget or selecting "
-                        "another intended use."
-                    )
+                for p in matches:
 
-            except Exception as e:
-                st.error(f"Product search failed: {e}")
+                    specifications = []
 
+                    if p["category"] == "Laptop":
+                        specifications = [
+                            p.get("processor", p.get("cpu", "")),
+                            f'{p.get("ram_gb", 0)} GB RAM',
+                            p.get("storage", ""),
+                            p.get("display", ""),
+                        ]
 
+                    elif p["category"] == "Printer":
+                        specifications = [
+                            p.get("printer_type", ""),
+                            ", ".join(p.get("functions", [])),
+                            "Wireless" if p.get("wireless") else "Wired",
+                            p.get("colour", ""),
+                        ]
+
+                    elif p["category"] == "Storage":
+                        specifications = [
+                            p.get("storage_type", ""),
+                            p.get("storage", ""),
+                            p.get("connection_type", ""),
+                        ]
+
+                    elif p["category"] == "Monitor":
+                        specifications = [
+                            f'{p.get("screen_size", "")}-inch',
+                            p.get("resolution", ""),
+                            p.get("panel_type", ""),
+                        ]
+
+                    elif p["category"] == "Accessory":
+                        specifications = [
+                            p.get("accessory_type", ""),
+                            p.get("connection_type", ""),
+                        ]
+
+                    elif p["category"] == "Peripheral":
+                        specifications = [
+                            p.get("peripheral_type", ""),
+                            p.get("connection_type", ""),
+                        ]
+
+                    result_rows.append({
+                        "Product": p["name"],
+                        "Category": p["category"],
+                        "Price (PKR)": f'{p["price_pkr"]:,}',
+                        "Specifications": " | ".join(
+                            str(s) for s in specifications if s
+                        ),
+                        "Warranty": p["warranty"],
+                        "Demo stock": p["stock_demo"],
+                    })
+
+                st.dataframe(
+                    result_rows,
+                    use_container_width=True,
+                    hide_index=True,
+                )
+
+                st.caption(
+                    "Prices and stock are fictional demonstration data. "
+                    "Confirm availability and compatibility before purchase."
+                )
+
+            else:
+                st.warning(
+                    "No products match your filters. "
+                    "Try changing the category, budget or specifications."
+                )
+
+    else:
+        st.info(
+            "Choose your category and filters, then click Search Products."
+        )
+
+        st.caption(
+            f"The catalogue currently contains {len(PRODUCTS)} products."
+        )
 # ==================================================
 # TAB 3: QUOTATION AGENT
 # ==================================================
