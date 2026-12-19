@@ -30,34 +30,14 @@ def generate_with_gemini(prompt):
             "Gemini API key not found. Check Streamlit Cloud Secrets."
         )
 
-    client = genai.Client(
-        api_key=key,
-        http_options={"timeout": 20000}
+    client = genai.Client(api_key=key)
+
+    response = client.models.generate_content(
+        model=get_model(),
+        contents=prompt
     )
 
-    try:
-        response = client.models.generate_content(
-            model=get_model(),
-            contents=prompt
-        )
-
-        return response.text or "No answer was returned."
-
-    except Exception as exc:
-        error_text = str(exc).lower()
-
-        if "503" in error_text or "unavailable" in error_text:
-            return (
-                "Gemini is temporarily busy. Please try again "
-                "in a minute. Your question has not been lost."
-            )
-
-        if "429" in error_text or "resource exhausted" in error_text:
-            return (
-                "Gemini request limit reached. Please try again later."
-            )
-
-        return f"Answer generation failed: {exc}"
+    return response.text or "The AI did not return a text response."
 
 
 def generate_answer(question, matches):
