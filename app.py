@@ -1,6 +1,7 @@
 
 import os
 import streamlit as st
+import time
 
 from modules.pdf_processor import load_documents
 from modules.rag_engine import build_index, retrieve
@@ -381,10 +382,15 @@ with tabs[2]:
     ):
 
         try:
-            quote = create_quotation(
-                quantities,
-                include_delivery=delivery,
-            )
+start_time = time.perf_counter()
+
+quote = create_quotation(
+    quantities,
+    include_delivery=delivery,
+)
+
+elapsed = time.perf_counter() - start_time
+st.caption(f"Quotation calculation time: {elapsed:.3f} seconds")
 
             st.markdown("### Draft quotation")
 
