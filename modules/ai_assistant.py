@@ -21,6 +21,7 @@ def get_model():
 
 
 
+
 def generate_with_gemini(prompt):
     key = get_api_key()
 
@@ -29,38 +30,34 @@ def generate_with_gemini(prompt):
             "Gemini API key not found. Check Streamlit Cloud Secrets."
         )
 
-    client = genai.Client(api_key=key)
+    client = genai.Client(
+        api_key=key,
+        http_options={"timeout": 20000}
+    )
 
-    # Try up to 3 times for temporary service errors
-    for attempt in range(3):
-        try:
-            response = client.models.generate_content(
-                model=get_model(),
-                contents=prompt
+    try:
+        response = client.models.generate_content(
+            model=get_model(),
+            contents=prompt
+        )
+
+        return response.text or "No answer was returned."
+
+    except Exception as exc:
+        error_text = str(exc).lower()
+
+        if "503" in error_text or "unavailable" in error_text:
+            return (
+                "Gemini is temporarily busy. Please try again "
+                "in a minute. Your question has not been lost."
             )
 
-            return response.text or "The AI did not return a text response."
-
-        except Exception as exc:
-            error_text = str(exc).lower()
-            error_code = getattr(exc, "code", None)
-
-            temporary_error = (
-                error_code in (429, 500, 503, 504)
-                or "503" in error_text
-                or "429" in error_text
-                or "high demand" in error_text
-                or "unavailable" in error_text
-                or "resource exhausted" in error_text
+        if "429" in error_text or "resource exhausted" in error_text:
+            return (
+                "Gemini request limit reached. Please try again later."
             )
 
-            if not temporary_error or attempt == 2:
-                raise
-
-            # Wait 2 seconds, then 4 seconds before retrying
-            time.sleep(2 ** (attempt + 1))
-
-    raise RuntimeError("Gemini could not process the request.")
+        return f"Answer generation failed: {exc}"
 
 
 def generate_answer(question, matches):
