@@ -1,3 +1,4 @@
+import os
 import streamlit as st
 from modules.pdf_processor import load_documents
 from modules.rag_engine import build_index, retrieve
