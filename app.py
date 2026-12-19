@@ -1,11 +1,12 @@
 
-import os
-import streamlit as st
 import time
+from pathlib import Path
+
+import streamlit as st
 
 from modules.pdf_processor import load_documents
 from modules.rag_engine import build_index, retrieve
-from modules.ai_assistant import generate_answer, generate_summary
+from modules.ai_assistant import generate_answer
 from modules.agent_workflow import (
     recommend_products,
     create_quotation,
@@ -24,545 +25,450 @@ st.set_page_config(
     layout="wide",
 )
 
-st.markdown("""
-<style>
-.main-header {
-    padding: 1.2rem 1.4rem;
-    border-radius: 14px;
-    background: linear-gradient(110deg, #102a43, #176b87);
-    color: white;
-    margin-bottom: 1rem;
-}
-.main-header h1 {
-    color: white;
-    margin: 0;
-}
-.main-header p {
-    color: #e6f4f7;
-    margin: .35rem 0 0 0;
-}
-.small-note {
-    color: #667788;
-    font-size: .85rem;
-}
-</style>
-""", unsafe_allow_html=True)
+st.title("🏪 BizAssist AI")
+st.subheader("Small Business Knowledge & Customer Assistance System")
 
-
-# --------------------------------------------------
-# APPLICATION HEADER
-# --------------------------------------------------
-
-st.markdown("""
-<div class="main-header">
-    <h1>🏪 BizAssist AI</h1>
-    <p>
-        Small Business Knowledge & Customer Assistance System
-        · TechZone Electronics demo
-    </p>
-</div>
-""", unsafe_allow_html=True)
-
-
-# --------------------------------------------------
-# SIDEBAR
-# --------------------------------------------------
-
-with st.sidebar:
-    st.header("TechZone Electronics")
-
-    st.caption(
-        "Fictional electronics retailer for hackathon demonstration"
-    )
-
-    st.markdown("**Knowledge base**")
-    st.write("Six sample business PDFs")
-
-    st.markdown("---")
-
-    st.markdown("**Technology**")
-    st.write(
-        "RAG · Sentence Transformers · FAISS · Gemini · Streamlit"
-    )
-
-    st.markdown("---")
-
-    st.warning(
-        "All prices, stock levels and policies are fictional "
-        "demonstration data. Confirm details before any real transaction."
-    )
-
-
-# --------------------------------------------------
-# LOAD AND CACHE KNOWLEDGE BASE
-# --------------------------------------------------
-
-@st.cache_resource(
-    show_spinner="Loading business documents and building the RAG search index..."
+st.info(
+    "Demonstration application for TechZone Electronics. "
+    "All products, prices, stock and policies are fictional sample data."
 )
+
+
+# --------------------------------------------------
+# KNOWLEDGE BASE
+# Load only when a user asks a knowledge/support
+# question. This prevents quotation calculations
+# from waiting for the embedding model.
+# --------------------------------------------------
+
+@st.cache_resource(show_spinner="Loading business knowledge base...")
 def get_knowledge_index():
+    documents = load_documents()
+    index_data = build_index(documents)
+    return index_data
 
-    docs = load_documents("knowledge_base")
 
-    if not docs:
-        raise RuntimeError(
-            "No PDF documents found in the knowledge_base folder."
+# --------------------------------------------------
+# HELPER FUNCTIONS
+# --------------------------------------------------
+
+def get_product_uses():
+    """Collect use-case options from the product catalogue."""
+    uses = set()
+
+    for product in PRODUCTS:
+        product_uses = product.get("use", [])
+
+        if isinstance(product_uses, str):
+            uses.add(product_uses)
+        else:
+            uses.update(product_uses)
+
+    return sorted(uses)
+
+
+def get_source_label(match):
+    """Create a readable source label from a retrieved result."""
+    if isinstance(match, dict):
+        source = (
+            match.get("source")
+            or match.get("filename")
+            or match.get("file")
+            or "Knowledge base"
         )
 
-    return build_index(docs)
+        page = match.get("page")
 
+        if page is not None:
+            return f"{source} — Page {page}"
 
-try:
-    index_data = get_knowledge_index()
+        return str(source)
 
-    st.success(
-        f"Knowledge base ready: {index_data['count']} text sections "
-        f"indexed from {index_data['files']} PDF documents."
-    )
-
-except Exception as e:
-    st.error(f"Could not load the knowledge base: {e}")
-
-    st.info(
-        "Check that the PDFs are present in the knowledge_base folder "
-        "and that dependencies are installed."
-    )
-
-    st.stop()
+    return str(match)
 
 
 # --------------------------------------------------
 # APPLICATION TABS
 # --------------------------------------------------
 
-tabs = st.tabs([
-    "💬 Ask the Business Assistant",
-    "🔎 Product Finder",
-    "🧾 Quotation Agent",
-    "🛠️ Customer Support",
-    "📚 Knowledge Base",
-])
+tab1, tab2, tab3, tab4, tab5 = st.tabs(
+    [
+        "💬 Business Assistant",
+        "🔎 Product Finder",
+        "🧾 Quotation Agent",
+        "🛠️ Customer Support",
+        "📚 Knowledge Base",
+    ]
+)
 
 
 # ==================================================
 # TAB 1: BUSINESS ASSISTANT
 # ==================================================
 
-with tabs[0]:
+with tab1:
 
-    st.subheader("Ask questions about TechZone")
+    st.header("Ask the Business Assistant")
 
     st.write(
-        "Ask about products, specifications, prices, discounts, "
-        "warranty, returns or business procedures."
+        "Ask questions about products, specifications, "
+        "pricing, discounts, returns and warranty policies."
     )
 
     question = st.text_area(
-        "Your question",
-        placeholder=(
-            "Example: Which laptop would you recommend "
-            "for office work under Rs. 160,000?"
-        ),
-        height=90,
-        key="qa_question",
+        "Enter your question:",
+        placeholder="Example: What is the warranty period for laptops?",
+        key="business_question",
     )
 
-    if st.button(
-        "Ask BizAssist",
-        type="primary",
-        key="ask_btn",
-        disabled=not question.strip(),
-    ):
+    if st.button("Get Answer", key="ask_business_button"):
 
-        with st.spinner(
-            "Searching business documents and generating an answer..."
-        ):
+        if not question.strip():
+            st.warning("Please enter a question.")
 
+        else:
             try:
-                # Retrieve relevant document sections
-                matches = retrieve(
-                    question,
-                    index_data,
-                    top_k=3,
-                )
+                with st.spinner("Searching business documents and preparing an answer..."):
 
-                # Generate answer using Gemini
-                answer = generate_answer(
-                    question,
-                    matches,
-                )
+                    index_data = get_knowledge_index()
 
-                st.markdown("### Answer")
-                st.write(answer)
-
-                # Display unique source references
-                st.markdown("### Sources retrieved")
-
-                unique_sources = []
-                seen_sources = set()
-
-                for item in matches:
-
-                    source_key = (
-                        item["source"],
-                        item["page"],
+                    matches = retrieve(
+                        question,
+                        index_data,
+                        top_k=3,
                     )
 
-                    if source_key not in seen_sources:
-                        seen_sources.add(source_key)
-                        unique_sources.append(item)
+                    answer = generate_answer(
+                        question,
+                        matches,
+                    )
 
-                for i, item in enumerate(
-                    unique_sources,
-                    start=1,
-                ):
+                st.subheader("Answer")
+                st.write(answer)
 
-                    with st.expander(
-                        f"{i}. {item['source']} — page {item['page']}"
-                    ):
+                st.subheader("Sources")
 
-                        st.write(item["text"])
+                if matches:
+                    source_labels = list(
+                        dict.fromkeys(
+                            get_source_label(match)
+                            for match in matches
+                        )
+                    )
+
+                    for source in source_labels:
+                        st.write(f"- {source}")
+                else:
+                    st.write("No source references were returned.")
 
             except Exception as e:
-
-                st.error(
-                    f"Answer generation failed: {e}"
-                )
-
-                st.caption(
-                    "Check your Gemini API key in Streamlit Secrets "
-                    "or your local secrets configuration."
-                )
+                st.error(f"Unable to answer your question: {e}")
 
 
 # ==================================================
 # TAB 2: PRODUCT FINDER
 # ==================================================
 
-with tabs[1]:
+with tab2:
 
-    st.subheader("Smart Product Finder")
+    st.header("Product Finder")
 
     st.write(
-        "Describe your needs. The recommendation workflow "
-        "filters the catalogue using your requirements."
+        "Find suitable products based on your intended use, "
+        "budget and RAM requirement."
     )
 
-    purpose = st.selectbox(
-        "Main use",
-        [
-            "Office work",
-            "Study",
-            "Programming",
-            "Home use",
-            "General business",
-            "Printing",
-            "Accessories",
-        ],
-    )
+    available_uses = get_product_uses()
 
-    budget = st.number_input(
-        "Maximum budget (PKR)",
-        min_value=0,
-        value=160000,
-        step=5000,
-    )
+    if not available_uses:
+        st.warning("No product use categories are available.")
 
-    ram = st.selectbox(
-        "Preferred RAM",
-        [
-            "Any",
-            "8 GB or more",
-            "16 GB or more",
-        ],
-    )
+    else:
 
-    if st.button(
-        "Find suitable products",
-        type="primary",
-    ):
+        purpose = st.selectbox(
+            "What will you use the product for?",
+            available_uses,
+        )
 
-        try:
-            results, explanation = recommend_products(
-                purpose,
-                int(budget),
-                ram,
-            )
+        budget = st.number_input(
+            "Maximum budget (PKR)",
+            min_value=0,
+            value=160000,
+            step=5000,
+        )
 
-            st.markdown("### Recommendations")
-            st.write(explanation)
+        ram_preference = st.selectbox(
+            "RAM requirement",
+            [
+                "Any",
+                "8 GB or more",
+                "16 GB or more",
+            ],
+        )
 
-            if results:
+        if st.button("Find Products", key="find_products_button"):
 
-                st.dataframe(
-                    results,
-                    use_container_width=True,
-                    hide_index=True,
+            try:
+                rows, explanation = recommend_products(
+                    purpose,
+                    int(budget),
+                    ram_preference,
                 )
 
-            else:
+                st.subheader("Search Results")
+                st.write(explanation)
 
-                st.info(
-                    "No products match all selected filters. "
-                    "Try increasing the budget or changing the RAM preference."
-                )
+                if rows:
+                    st.dataframe(
+                        rows,
+                        use_container_width=True,
+                        hide_index=True,
+                    )
+                else:
+                    st.info(
+                        "Try increasing your budget or selecting "
+                        "another intended use."
+                    )
 
-            st.caption(
-                "Recommendations use the sample catalogue. "
-                "Confirm availability and final specifications with sales staff."
-            )
-
-        except Exception as e:
-
-            st.error(
-                f"Product search failed: {e}"
-            )
+            except Exception as e:
+                st.error(f"Product search failed: {e}")
 
 
 # ==================================================
 # TAB 3: QUOTATION AGENT
 # ==================================================
 
-with tabs[2]:
+with tab3:
 
-    st.subheader("Quotation Agent")
+    st.header("Quotation Agent")
 
     st.write(
-        "Create a draft quotation using the sample product "
-        "catalogue and written pricing policy."
+        "Select products and quantities to prepare a draft quotation. "
+        "The calculation uses the sample catalogue and pricing rules."
     )
 
-    product_options = {
-        f"{p['name']} — {p['price_pkr']:,} PKR": p["sku"]
-        for p in PRODUCTS
-    }
-
-    selected_labels = st.multiselect(
-        "Select products",
-        list(product_options.keys()),
+    st.caption(
+        "Sample policy: 3% discount on product subtotal of "
+        "Rs. 200,000 or more. Optional delivery: Rs. 1,000."
     )
 
     quantities = {}
 
-    if selected_labels:
+    st.subheader("Select Products")
 
-        cols = st.columns(
-            min(3, len(selected_labels))
+    for product in PRODUCTS:
+
+        sku = product["sku"]
+        product_name = product["name"]
+        price = product["price_pkr"]
+
+        quantity = st.number_input(
+            f"{product_name} — Rs. {price:,}",
+            min_value=0,
+            max_value=100,
+            value=0,
+            step=1,
+            key=f"quantity_{sku}",
         )
 
-        for i, label in enumerate(selected_labels):
-
-            with cols[i % len(cols)]:
-
-                sku = product_options[label]
-
-                product_name = next(
-                    p["name"]
-                    for p in PRODUCTS
-                    if p["sku"] == sku
-                )
-
-                quantities[sku] = st.number_input(
-                    f"Quantity: {product_name}",
-                    min_value=1,
-                    max_value=50,
-                    value=1,
-                    key=f"qty_{sku}",
-                )
+        if quantity > 0:
+            quantities[sku] = quantity
 
     delivery = st.checkbox(
-        "Include sample local delivery charge (Rs. 1,000)",
+        "Include sample delivery charge (Rs. 1,000)",
         value=False,
     )
 
-    if st.button(
-        "Generate draft quotation",
-        type="primary",
-        disabled=not selected_labels,
-    ):
+    if st.button("Generate Quotation", key="generate_quotation_button"):
 
-try:
-    start_time = time.perf_counter()
+        if not quantities:
+            st.warning("Please select at least one product.")
 
-    quote = create_quotation(
-    quantities,
-    include_delivery=delivery,
-    )
+        else:
 
-elapsed = time.perf_counter() - start_time
-st.caption(f"Quotation calculation time: {elapsed:.3f} seconds")
+            try:
+                # Measure only the quotation calculation.
+                start_time = time.perf_counter()
 
-            st.markdown("### Draft quotation")
+                quote = create_quotation(
+                    quantities,
+                    include_delivery=delivery,
+                )
 
-            st.dataframe(
-                quote["items"],
-                use_container_width=True,
-                hide_index=True,
-            )
+                elapsed = time.perf_counter() - start_time
 
-            c1, c2, c3 = st.columns(3)
+                st.success("Draft quotation generated successfully.")
 
-            c1.metric(
-                "Subtotal",
-                f"Rs. {quote['subtotal']:,}",
-            )
+                st.caption(
+                    f"Quotation calculation time: {elapsed:.4f} seconds"
+                )
 
-            c2.metric(
-                "Discount",
-                f"Rs. {quote['discount']:,}",
-            )
+                st.subheader("Quotation Details")
 
-            c3.metric(
-                "Total",
-                f"Rs. {quote['total']:,}",
-            )
+                if quote["items"]:
+                    st.dataframe(
+                        quote["items"],
+                        use_container_width=True,
+                        hide_index=True,
+                    )
 
-            st.info(quote["note"])
+                col1, col2, col3 = st.columns(3)
 
-            st.download_button(
-                "Download quotation (CSV)",
-                data=quote["csv"],
-                file_name="techzone_draft_quotation.csv",
-                mime="text/csv",
-            )
+                with col1:
+                    st.metric(
+                        "Subtotal",
+                        f"Rs. {quote['subtotal']:,}",
+                    )
 
-            st.caption(
-                "Draft only. Final price, stock and terms "
-                "require human confirmation."
-            )
+                with col2:
+                    st.metric(
+                        "Discount",
+                        f"Rs. {quote['discount']:,}",
+                    )
 
-        except Exception as e:
+                with col3:
+                    st.metric(
+                        "Delivery",
+                        f"Rs. {quote['delivery']:,}",
+                    )
 
-            st.error(
-                f"Quotation generation failed: {e}"
-            )
+                st.divider()
+
+                st.subheader(
+                    f"Total: Rs. {quote['total']:,}"
+                )
+
+                st.info(quote["note"])
+
+                if quote["csv"]:
+                    st.download_button(
+                        label="Download Quotation Items (CSV)",
+                        data=quote["csv"],
+                        file_name="bizassist_quotation.csv",
+                        mime="text/csv",
+                    )
+
+            except Exception as e:
+                st.error(f"Quotation failed: {e}")
 
 
 # ==================================================
 # TAB 4: CUSTOMER SUPPORT
 # ==================================================
 
-with tabs[3]:
+with tab4:
 
-    st.subheader("Customer Support Assistant")
+    st.header("Customer Support Assistant")
 
-    issue = st.text_area(
-        "Describe the product issue",
-        placeholder=(
-            "Example: My HP 15s laptop will not turn on."
-        ),
-        height=90,
+    st.write(
+        "Prepare a draft response and service request "
+        "using the sample business knowledge base."
     )
 
+    product_names = [
+        product["name"]
+        for product in PRODUCTS
+    ]
+
     model = st.selectbox(
-        "Product model (if known)",
-        ["Not sure"] + [
-            p["name"] for p in PRODUCTS
-        ],
+        "Select product:",
+        product_names,
     )
 
     purchase_date = st.text_input(
         "Purchase date (optional)",
-        placeholder="e.g. 10 December 2026",
+        placeholder="Example: 10 December 2026",
     )
 
-    if st.button(
-        "Prepare support guidance",
-        type="primary",
-        disabled=not issue.strip(),
-    ):
+    issue = st.text_area(
+        "Describe the customer's issue:",
+        placeholder="Example: The laptop is not charging properly.",
+        key="customer_issue",
+    )
 
-        with st.spinner(
-            "Retrieving relevant support and warranty guidance..."
-        ):
+    if st.button("Prepare Support Request", key="support_button"):
+
+        if not issue.strip():
+            st.warning("Please describe the customer's issue.")
+
+        else:
 
             try:
-                request = prepare_service_request(
-                    issue,
-                    model,
-                    purchase_date,
-                    index_data,
-                )
+                with st.spinner(
+                    "Searching policies and preparing support guidance..."
+                ):
 
-                st.markdown("### Suggested next steps")
+                    index_data = get_knowledge_index()
 
+                    request = prepare_service_request(
+                        issue,
+                        model,
+                        purchase_date,
+                        index_data,
+                    )
+
+                st.subheader("Customer Support Guidance")
                 st.write(request["guidance"])
 
-                st.markdown("### Draft service request")
+                st.subheader("Draft Service Request")
 
-                st.code(
-                    request["ticket"],
-                    language="text",
+                st.text_area(
+                    "Service request",
+                    value=request["ticket"],
+                    height=220,
                 )
 
-                st.caption(
-                    "This is a draft for staff review, "
-                    "not an approved repair, refund or warranty claim."
+                st.info(
+                    "This is a draft only. Staff must review it "
+                    "before making any warranty or service decision."
+                )
+
+                st.download_button(
+                    label="Download Service Request",
+                    data=request["ticket"],
+                    file_name="bizassist_service_request.txt",
+                    mime="text/plain",
                 )
 
             except Exception as e:
-
-                st.error(
-                    f"Could not prepare support guidance: {e}"
-                )
+                st.error(f"Customer support request failed: {e}")
 
 
 # ==================================================
 # TAB 5: KNOWLEDGE BASE
 # ==================================================
 
-with tabs[4]:
+with tab5:
 
-    st.subheader("Documents in the knowledge base")
+    st.header("Business Knowledge Base")
 
     st.write(
-        "The assistant searches these reference documents "
-        "using semantic retrieval."
+        "The following PDF documents provide the business "
+        "information used by the assistant."
     )
 
-    knowledge_folder = "knowledge_base"
+    knowledge_folder = Path("knowledge_base")
 
-    if os.path.isdir(knowledge_folder):
+    if knowledge_folder.exists():
 
         pdf_files = sorted(
-            f for f in os.listdir(knowledge_folder)
-            if f.lower().endswith(".pdf")
+            knowledge_folder.glob("*.pdf")
         )
 
         if pdf_files:
 
-            for f in pdf_files:
-
-                st.write(
-                    "📄 " + f.replace("_", " ").replace(".pdf", "")
-                )
+            for pdf_file in pdf_files:
+                st.write(f"📄 {pdf_file.name}")
 
         else:
-
-            st.info(
-                "No PDF files were found in the knowledge base."
-            )
+            st.warning("No PDF documents were found.")
 
     else:
+        st.error("The knowledge_base folder was not found.")
 
-        st.error(
-            "The knowledge_base folder is missing."
-        )
+    st.divider()
 
-    st.markdown("---")
-
-    st.subheader("How RAG works in this application")
-
-    st.markdown("""
-    1. PyMuPDF extracts text from the business PDFs.
-    2. Text is divided into overlapping chunks.
-    3. Sentence Transformers converts chunks into embeddings.
-    4. FAISS retrieves relevant chunks for a question.
-    5. Gemini generates an answer using the retrieved context.
-    """)
-
-    st.info(
-        "The recommendation and quotation workflows also call "
-        "deterministic Python functions. This provides a simple, "
-        "controlled Agentic AI-style workflow with tool execution."
+    st.caption(
+        "BizAssist AI | TechZone Electronics | "
+        "Fictional hackathon demonstration"
     )
