@@ -1,4 +1,3 @@
-
 import time
 from pathlib import Path
 
@@ -104,97 +103,67 @@ tab1, tab2, tab3, tab4, tab5 = st.tabs(
 # ==================================================
 # TAB 1: BUSINESS ASSISTANT
 # ==================================================
+
 with tab1:
-    st.subheader("Ask the Business Assistant")
+
+    st.header("Ask the Business Assistant")
+
     st.write(
-        "Ask questions about products, specifications, pricing, "
-        "discounts, returns and warranty policies."
+        "Ask questions about products, specifications, "
+        "pricing, discounts, returns and warranty policies."
     )
 
     question = st.text_area(
         "Enter your question:",
-        key="business_question"
+        placeholder="Example: What is the warranty period for laptops?",
+        key="business_question",
     )
 
-    if st.button("Ask Business Assistant", key="ask_business"):
+    if st.button("Get Answer", key="ask_business_button"):
+
         if not question.strip():
             st.warning("Please enter a question.")
+
         else:
-try:
-    with st.spinner("Searching the business knowledge base..."):
+            try:
+                with st.spinner("Searching business documents and preparing an answer..."):
 
-        # Load the knowledge base index.
-        index_data = get_knowledge_index()
+                    index_data = get_knowledge_index()
 
-        start_time = time.perf_counter()
-
-        # Retrieve relevant information from the PDFs.
-        matches = retrieve(
-            question,
-            index_data,
-            top_k=3
-        )
-                    elapsed = time.perf_counter() - start_time
-
-                st.markdown("### Answer")
-
-                # Try generating an AI answer.
-                try:
-                    with st.spinner("Preparing the answer..."):
-                        answer = generate_answer(question, matches)
-
-                    st.markdown(answer)
-
-                except Exception as ai_error:
-                    st.warning(
-                        "AI answer generation is temporarily unavailable. "
-                        "The following information was retrieved directly "
-                        "from the business knowledge base."
+                    matches = retrieve(
+                        question,
+                        index_data,
+                        top_k=3,
                     )
 
-                    if matches:
-                        for i, match in enumerate(matches, start=1):
-                            st.markdown(f"**Knowledge Base Result {i}**")
-                            if isinstance(match, dict):
-                                st.write(
-                                    match.get("text")
-                                    or match.get("content")
-                                    or str(match)
-                                )
-                            else:
-                                st.write(str(match))
-                    else:
-                        st.info(
-                            "No relevant information was found in the "
-                            "business knowledge base."
-                        )
-
-                    st.caption(
-                        "AI service message: " + str(ai_error)
+                    answer = generate_answer(
+                        question,
+                        matches,
                     )
 
-                st.caption(
-                    f"Knowledge base search time: {elapsed:.2f} seconds"
-                )
+                st.subheader("Answer")
+                st.write(answer)
+
+                st.subheader("Sources")
 
                 if matches:
-                    with st.expander("View retrieved knowledge base results"):
-                        for i, match in enumerate(matches, start=1):
-                            st.write(f"Result {i}")
-                            if isinstance(match, dict):
-                                st.write(
-                                    match.get("text")
-                                    or match.get("content")
-                                    or str(match)
-                                )
-                            else:
-                                st.write(str(match))
+                    source_labels = list(
+                        dict.fromkeys(
+                            get_source_label(match)
+                            for match in matches
+                        )
+                    )
+
+                    for source in source_labels:
+                        st.write(f"- {source}")
+                else:
+                    st.write("No source references were returned.")
 
             except Exception as e:
-                st.error(
-                    "Unable to search the business knowledge base: "
-                    + str(e)
-                )
+                st.error(f"Unable to answer your question: {e}")
+
+
+
 # ==================================================
 # TAB 2: IMPROVED PRODUCT FINDER
 # ==================================================
