@@ -382,12 +382,12 @@ with tabs[2]:
     ):
 
         try:
-start_time = time.perf_counter()
+    start_time = time.perf_counter()
 
-quote = create_quotation(
+    quote = create_quotation(
     quantities,
     include_delivery=delivery,
-)
+    )
 
 elapsed = time.perf_counter() - start_time
 st.caption(f"Quotation calculation time: {elapsed:.3f} seconds")
