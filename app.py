@@ -59,14 +59,32 @@ with tabs[0]:
     if st.button("Ask BizAssist", type="primary", key="ask_btn", disabled=not question.strip()):
         with st.spinner("Searching business documents and generating an answer..."):
             try:
-                matches = retrieve(question, index_data, top_k=5)
-                answer = generate_answer(question, matches)
-                st.markdown("### Answer")
-                st.write(answer)
-                st.markdown("### Sources retrieved")
-                for i, item in enumerate(matches, start=1):
-                    with st.expander(f"{i}. {item['source']} — page {item['page']}"):
-                        st.write(item["text"])
+               
+matches = retrieve(question, index_data, top_k=3)
+
+answer = generate_answer(question, matches)
+
+st.markdown("### Answer")
+st.write(answer)
+
+st.markdown("### Sources retrieved")
+
+unique_sources = []
+seen_sources = set()
+
+for item in matches:
+    source_key = (item["source"], item["page"])
+
+    if source_key not in seen_sources:
+        seen_sources.add(source_key)
+        unique_sources.append(item)
+
+for i, item in enumerate(unique_sources, start=1):
+    with st.expander(
+        f"{i}. {item['source']} — page {item['page']}"
+    ):
+        st.write(item["text"])
+
             except Exception as e:
                 st.error(f"Answer generation failed: {e}")
                 st.caption("Check your Gemini API key in Streamlit Secrets or your local .env/secrets configuration.")
