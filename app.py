@@ -120,17 +120,20 @@ with tab1:
         if not question.strip():
             st.warning("Please enter a question.")
         else:
-            try:
-                with st.spinner("Searching the business knowledge base..."):
-                    start_time = time.perf_counter()
+try:
+    with st.spinner("Searching the business knowledge base..."):
 
-                    # Retrieve relevant information from the PDFs.
-                    matches = retrieve(
-                        question,
-                        index_data,
-                        top_k=3
-                    )
+        # Load the knowledge base index.
+        index_data = get_knowledge_index()
 
+        start_time = time.perf_counter()
+
+        # Retrieve relevant information from the PDFs.
+        matches = retrieve(
+            question,
+            index_data,
+            top_k=3
+        )
                     elapsed = time.perf_counter() - start_time
 
                 st.markdown("### Answer")
