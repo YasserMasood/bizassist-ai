@@ -18,6 +18,7 @@ def get_model():
         return os.getenv("GEMINI_MODEL", DEFAULT_MODEL)
 
 
+
 def generate_with_gemini(prompt):
     key = get_api_key()
 
@@ -28,14 +29,12 @@ def generate_with_gemini(prompt):
 
     client = genai.Client(api_key=key)
 
-    try:
-        response = client.models.generate_content(
-            model=get_model(),
-            contents=prompt
-        )
-        return response.text or "The AI did not return a text response."
-    finally:
-        client.close()
+    response = client.models.generate_content(
+        model=get_model(),
+        contents=prompt
+    )
+
+    return response.text or "The AI did not return a text response."
 
 
 def generate_answer(question, matches):
