@@ -104,7 +104,7 @@ tab1, tab2, tab3, tab4, tab5 = st.tabs(
 # ==================================================
 # TAB 1: BUSINESS ASSISTANT
 # ==================================================
-with tabs[0]:
+with tab1:
     st.subheader("Ask the Business Assistant")
     st.write(
         "Ask questions about products, specifications, pricing, "
