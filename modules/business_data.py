@@ -286,3 +286,127 @@ PRODUCTS = [
     },
 
 ]
+
+# ==========================================================
+# CATEGORY-SPECIFIC PRODUCT DETAILS
+# Fictional demonstration specifications
+# ==========================================================
+
+PRODUCT_DETAILS = {
+    "TZ-LAP-001": {
+        "processor": "Intel Core i5-1335U",
+        "storage_gb": 512,
+        "screen_size": 14,
+        "resolution": "FHD",
+    },
+    "TZ-LAP-002": {
+        "processor": "Intel Core i5-1235U",
+        "storage_gb": 512,
+        "screen_size": 15.6,
+        "resolution": "FHD",
+    },
+    "TZ-LAP-003": {
+        "processor": "Intel Core i5-1334U",
+        "storage_gb": 512,
+        "screen_size": 15.6,
+        "resolution": "FHD",
+    },
+    "TZ-LAP-004": {
+        "processor": "Intel Core i5-1235U",
+        "storage_gb": 512,
+        "screen_size": 15.6,
+        "resolution": "FHD",
+    },
+    "TZ-LAP-005": {
+        "processor": "Intel Core i5 processor",
+        "storage_gb": 512,
+        "screen_size": 15.6,
+        "resolution": "FHD",
+    },
+    "TZ-LAP-006": {
+        "processor": "Intel Core i5 processor",
+        "storage_gb": 512,
+        "screen_size": 15.6,
+        "resolution": "FHD",
+    },
+
+    "TZ-MON-001": {
+        "screen_size": 24,
+        "resolution": "FHD",
+        "panel_type": "IPS",
+    },
+
+    "TZ-PRN-001": {
+        "printer_type": "Laser",
+        "wireless": True,
+        "functions": ["Print"],
+        "colour": "Monochrome",
+    },
+    "TZ-PRN-002": {
+        "printer_type": "Ink tank",
+        "wireless": True,
+        "functions": ["Print", "Scan", "Copy"],
+        "colour": "Colour",
+    },
+
+    "TZ-STO-001": {
+        "capacity_gb": 64,
+        "connection_type": "USB",
+        "storage_type": "Flash drive",
+    },
+    "TZ-STO-002": {
+        "capacity_gb": 128,
+        "connection_type": "USB",
+        "storage_type": "Flash drive",
+    },
+    "TZ-STO-003": {
+        "capacity_gb": 1000,
+        "connection_type": "USB",
+        "storage_type": "External SSD",
+    },
+
+    "TZ-ACC-001": {
+        "accessory_type": "Keyboard and mouse combo",
+        "connection_type": "Wireless USB receiver",
+    },
+    "TZ-ACC-002": {
+        "accessory_type": "Mouse",
+        "connection_type": "Wireless USB receiver",
+    },
+    "TZ-ACC-003": {
+        "accessory_type": "Laptop charger",
+        "connection_type": "USB-C",
+    },
+    "TZ-ACC-004": {
+        "accessory_type": "Cable",
+        "connection_type": "HDMI",
+    },
+    "TZ-ACC-005": {
+        "accessory_type": "USB hub",
+        "connection_type": "USB-C",
+    },
+    "TZ-ACC-006": {
+        "accessory_type": "Laptop bag",
+        "connection_type": "N/A",
+    },
+
+    "TZ-PER-001": {
+        "peripheral_type": "Webcam",
+        "connection_type": "USB",
+        "wireless": False,
+    },
+    "TZ-PER-002": {
+        "peripheral_type": "Mouse",
+        "connection_type": "Bluetooth",
+        "wireless": True,
+    },
+}
+
+
+# Add the relevant details to each product.
+# Fields that do not apply to a product are simply omitted.
+
+for product in PRODUCTS:
+    product.update(
+        PRODUCT_DETAILS.get(product["sku"], {})
+    )
