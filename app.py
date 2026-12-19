@@ -58,36 +58,36 @@ with tabs[0]:
     question = st.text_area("Your question", placeholder="Example: Which laptop would you recommend for office work under Rs. 160,000?", height=90, key="qa_question")
     if st.button("Ask BizAssist", type="primary", key="ask_btn", disabled=not question.strip()):
         with st.spinner("Searching business documents and generating an answer..."):
-            try:
-               
-matches = retrieve(question, index_data, top_k=3)
 
-answer = generate_answer(question, matches)
+try:
+    matches = retrieve(question, index_data, top_k=3)
 
-st.markdown("### Answer")
-st.write(answer)
+    answer = generate_answer(question, matches)
 
-st.markdown("### Sources retrieved")
+    st.markdown("### Answer")
+    st.write(answer)
 
-unique_sources = []
-seen_sources = set()
+    st.markdown("### Sources retrieved")
 
-for item in matches:
-    source_key = (item["source"], item["page"])
+    unique_sources = []
+    seen_sources = set()
 
-    if source_key not in seen_sources:
-        seen_sources.add(source_key)
-        unique_sources.append(item)
+    for item in matches:
+        source_key = (item["source"], item["page"])
 
-for i, item in enumerate(unique_sources, start=1):
-    with st.expander(
-        f"{i}. {item['source']} — page {item['page']}"
-    ):
-        st.write(item["text"])
+        if source_key not in seen_sources:
+            seen_sources.add(source_key)
+            unique_sources.append(item)
 
-            except Exception as e:
-                st.error(f"Answer generation failed: {e}")
-                st.caption("Check your Gemini API key in Streamlit Secrets or your local .env/secrets configuration.")
+    for i, item in enumerate(unique_sources, start=1):
+        with st.expander(
+            f"{i}. {item['source']} — page {item['page']}"
+        ):
+            st.write(item["text"])
+
+except Exception as e:
+    st.error(f"Answer generation failed: {e}")
+    st.caption("Check your Gemini API key in Streamlit Secrets or your local .env/secrets configuration.")
 
 with tabs[1]:
     st.subheader("Smart Product Finder")
