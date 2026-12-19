@@ -72,13 +72,10 @@ def create_quotation(quantities, include_delivery=False):
         )
     }
 
+
 def prepare_service_request(issue, model, purchase_date, index_data):
-    query = f"Troubleshooting instructions warranty return service process for {model}. Customer issue: {issue}"
-    matches = retrieve(query, index_data, top_k=5)
-    guidance = generate_answer(
-        "Please provide safe, documented troubleshooting and warranty guidance for this customer issue: " + issue,
-        matches
-    )
+
+    # Prepare the service request first.
     ticket = (
         "TECHZONE ELECTRONICS — DRAFT SERVICE REQUEST\n"
         f"Product model: {model}\n"
@@ -87,4 +84,60 @@ def prepare_service_request(issue, model, purchase_date, index_data):
         "Status: Draft — pending human staff review\n"
         "Customer contact details: To be collected securely by authorized staff.\n"
     )
-    return {"guidance":guidance,"ticket":ticket}
+
+    # Search the business knowledge base.
+    try:
+        query = (
+            f"Troubleshooting instructions warranty return service process "
+            f"for {model}. Customer issue: {issue}"
+        )
+
+        matches = retrieve(
+            query,
+            index_data,
+            top_k=5
+        )
+
+    except Exception as e:
+
+        matches = []
+
+        guidance = (
+            "The business knowledge base could not be searched at this time.\n\n"
+            "Please ask a staff member to review the reported issue, "
+            "check the product warranty and provide appropriate assistance.\n\n"
+            f"Technical information: {str(e)}"
+        )
+
+        return {
+            "guidance": guidance,
+            "ticket": ticket
+        }
+
+    # Try Gemini answer generation.
+    try:
+
+        guidance = generate_answer(
+            "Please provide safe, documented troubleshooting and warranty "
+            "guidance for this customer issue: " + issue,
+            matches
+        )
+
+    except Exception:
+
+        guidance = (
+            "AI guidance is temporarily unavailable because the AI service "
+            "is experiencing high demand.\n\n"
+            "Your service request has still been prepared successfully.\n\n"
+            "Recommended next steps:\n"
+            "1. Ask authorized staff to inspect the reported issue.\n"
+            "2. Check the product warranty and purchase information.\n"
+            "3. Follow the official manufacturer troubleshooting instructions.\n"
+            "4. Do not promise warranty coverage until staff verify eligibility.\n\n"
+            "Please try the AI assistance again later."
+        )
+
+    return {
+        "guidance": guidance,
+        "ticket": ticket
+    }
